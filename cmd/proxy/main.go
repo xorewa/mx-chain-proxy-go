@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"math/big"
@@ -99,6 +100,10 @@ VERSION:
 		Usage: "The main configuration file to load",
 		Value: "./config/config.toml",
 	}
+	restAPIInterface = cli.StringFlag{
+		Name:  "rest-api-interface",
+		Usage: "REST API host:port; when omitted, use ServerPort on all interfaces",
+	}
 	// walletKeyPemFile represents the path of the wallet (address) pem file
 	walletKeyPemFile = cli.StringFlag{
 		Name:  "pem-file",
@@ -181,6 +186,7 @@ func main() {
 	app.Usage = "This is the entry point for starting a new Multiversx node proxy"
 	app.Flags = []cli.Flag{
 		configurationFile,
+		restAPIInterface,
 		credentialsConfigFile,
 		apiConfigDirectory,
 		profileMode,
@@ -287,7 +293,7 @@ func startProxy(ctx *cli.Context) error {
 		return err
 	}
 
-	httpServer, err := startWebServer(versionsRegistry, generalConfig, *credentialsConfig, statusMetricsProvider, isProfileModeActivated, shouldStartSwaggerUI)
+	httpServer, err := startWebServer(versionsRegistry, generalConfig, *credentialsConfig, statusMetricsProvider, isProfileModeActivated, shouldStartSwaggerUI, ctx.GlobalString(restAPIInterface.Name))
 	if err != nil {
 		return err
 	}
@@ -592,6 +598,30 @@ func startWebServer(
 	statusMetricsProvider data.StatusMetricsProvider,
 	isProfileModeActivated bool,
 	shouldStartSwaggerUI bool,
+	address string,
+) (*http.Server, error) {
+	httpServer, err := createWebServer(versionsRegistry, generalConfig, credentialsConfig, statusMetricsProvider, isProfileModeActivated, shouldStartSwaggerUI, address)
+	if err != nil {
+		return nil, err
+	}
+	go func() {
+		err := httpServer.ListenAndServe()
+		if err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Error("cannot ListenAndServe()", "err", err)
+			os.Exit(1)
+		}
+	}()
+	return httpServer, nil
+}
+
+func createWebServer(
+	versionsRegistry data.VersionsRegistryHandler,
+	generalConfig *config.Config,
+	credentialsConfig config.CredentialsConfig,
+	statusMetricsProvider data.StatusMetricsProvider,
+	isProfileModeActivated bool,
+	shouldStartSwaggerUI bool,
+	address string,
 ) (*http.Server, error) {
 	var err error
 	var httpServer *http.Server
@@ -617,13 +647,9 @@ func startWebServer(
 	if err != nil {
 		return nil, err
 	}
-	go func() {
-		err = httpServer.ListenAndServe()
-		if err != nil {
-			log.Error("cannot ListenAndServe()", "err", err)
-			os.Exit(1)
-		}
-	}()
+	if address != "" {
+		httpServer.Addr = address
+	}
 
 	return httpServer, nil
 }
