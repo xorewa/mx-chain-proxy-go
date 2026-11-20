@@ -3,13 +3,16 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/multiversx/mx-chain-core-go/core"
 	"github.com/multiversx/mx-chain-proxy-go/config"
 	"github.com/multiversx/mx-chain-proxy-go/data"
 	"github.com/multiversx/mx-chain-proxy-go/metrics"
@@ -131,5 +134,49 @@ func TestQualLocalnetProxyListenFailureRemainsFatal(t *testing.T) {
 	exit, isExit := err.(*exec.ExitError)
 	if !isExit || exit.ExitCode() != 1 || !strings.Contains(string(output), "cannot ListenAndServe()") {
 		t.Fatalf("listener failure was hidden: %v: %s", err, output)
+	}
+}
+
+func TestQualLocalnetGeneratedProxyGeometry(t *testing.T) {
+	scripts, err := filepath.Abs(filepath.Join("..", "..", "..", "mx-chain-go", "scripts", "testnet", "include"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	directory := filepath.Join(t.TempDir(), "package with spaces")
+	source := filepath.Join(directory, "proxy source")
+	for _, path := range []string{filepath.Join(source, "config/apiConfig"), filepath.Join(directory, "node/config"), filepath.Join(directory, "proxy/config")} {
+		if err := os.MkdirAll(path, 0700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for path, raw := range map[string]string{
+		filepath.Join(source, "config/config.toml"):            "[GeneralSettings]\nServerPort = 8080\n[[Observers]]\nShardId = 0\nAddress = \"http://192.0.2.1:8080\"\n",
+		filepath.Join(source, "config/apiConfig/v1_0.toml"):    "experimental route fixture",
+		filepath.Join(directory, "node/config/economics.toml"): "experimental economics fixture",
+		filepath.Join(directory, "node/config/external.toml"):  "experimental external fixture",
+		filepath.Join(directory, "node/config/walletKey.pem"):  "synthetic fixture, no key material",
+	} {
+		if err := os.WriteFile(path, []byte(raw), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	command := exec.Command("/bin/bash", "--noprofile", "--norc", "-c", `source "$CONFIG_FUNCTIONS"; copyProxyConfig && updateProxyConfig`)
+	command.Env = []string{"PATH=/usr/bin:/bin", "CONFIG_FUNCTIONS=" + filepath.Join(scripts, "config.sh"), "TESTNETDIR=" + directory, "PROXYDIR=" + source,
+		"PORT_PROXY=7950", "SHARDCOUNT=3", "SHARD_OBSERVERCOUNT=1", "META_OBSERVERCOUNT=1", "PORT_ORIGIN_OBSERVER_REST=10000", fmt.Sprintf("METASHARD_ID=%d", core.MetachainShardId)}
+	output, err := command.CombinedOutput()
+	if err != nil {
+		t.Fatalf("proxy configuration generation: %v: %s", err, output)
+	}
+	cfg, err := loadMainConfig(filepath.Join(directory, "proxy/config/config.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.GeneralSettings.ServerPort != 7950 || len(cfg.Observers) != 4 {
+		t.Fatalf("native proxy loader lost localnet geometry: port=%d observers=%d", cfg.GeneralSettings.ServerPort, len(cfg.Observers))
+	}
+	for index, shard := range []uint32{0, 1, 2, core.MetachainShardId} {
+		if cfg.Observers[index].ShardId != shard || cfg.Observers[index].Address != fmt.Sprintf("http://127.0.0.1:%d", 10000+index) {
+			t.Fatalf("wrong native observer mapping: %+v", cfg.Observers[index])
+		}
 	}
 }
