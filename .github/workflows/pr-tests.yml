@@ -2,7 +2,7 @@ name: Tests
 
 on:
   push:
-    branches: [ master, rc/*, feat/* ]
+    branches: [ master, rc/*, feat/*, drwa/sp2/sp2-81c-proxy-v153 ]
   pull_request:
     branches: [ master, rc/*, feat/* ]
 
