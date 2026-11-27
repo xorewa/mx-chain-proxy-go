@@ -5,6 +5,7 @@ on:
     branches: [ master, rc/*, feat/*, drwa/sp2/sp2-81c-proxy-v153 ]
   pull_request:
     branches: [ master, rc/*, feat/* ]
+  workflow_dispatch:
 
 jobs:
   test:
