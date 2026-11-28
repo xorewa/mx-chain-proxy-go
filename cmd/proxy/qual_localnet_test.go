@@ -138,7 +138,7 @@ func TestQualLocalnetProxyListenFailureRemainsFatal(t *testing.T) {
 }
 
 func TestQualLocalnetGeneratedProxyGeometry(t *testing.T) {
-	scripts, err := filepath.Abs(filepath.Join("..", "..", "..", "mx-chain-go", "scripts", "testnet", "include"))
+	configFunctions, err := filepath.Abs(filepath.Join("testdata", "node_proxy_config.sh"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -160,8 +160,8 @@ func TestQualLocalnetGeneratedProxyGeometry(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	command := exec.Command("/bin/bash", "--noprofile", "--norc", "-c", `source "$CONFIG_FUNCTIONS"; copyProxyConfig && updateProxyConfig`)
-	command.Env = []string{"PATH=/usr/bin:/bin", "CONFIG_FUNCTIONS=" + filepath.Join(scripts, "config.sh"), "TESTNETDIR=" + directory, "PROXYDIR=" + source,
+	command := exec.Command("/bin/bash", "--noprofile", "--norc", "-c", `source "$CONFIG_FUNCTIONS" && copyProxyConfig && updateProxyConfig`)
+	command.Env = []string{"PATH=/usr/bin:/bin", "CONFIG_FUNCTIONS=" + configFunctions, "TESTNETDIR=" + directory, "PROXYDIR=" + source,
 		"PORT_PROXY=7950", "SHARDCOUNT=3", "SHARD_OBSERVERCOUNT=1", "META_OBSERVERCOUNT=1", "PORT_ORIGIN_OBSERVER_REST=10000", fmt.Sprintf("METASHARD_ID=%d", core.MetachainShardId)}
 	output, err := command.CombinedOutput()
 	if err != nil {
