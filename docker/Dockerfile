@@ -1,4 +1,4 @@
-FROM golang:1.26.2 AS builder
+FROM golang:1.26.11 AS builder
 LABEL maintainer="multiversx"
 
 WORKDIR /mx-chain-proxy-go
