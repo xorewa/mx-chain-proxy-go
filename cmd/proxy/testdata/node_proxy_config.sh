@@ -1,5 +1,5 @@
 # Test-only extract of the Node localnet launcher configuration helpers.
-# Source: xorewa/mx-chain-go ef8de4bff59a0abbd78b454f9f5d854a4b94456f
+# Source: xorewa/mx-chain-go f34a5b076b0f749b46cc1d9036c53f20aa8b6fca
 # Source path: scripts/testnet/include/config.sh
 # Source SHA-256: 1c2eb552b1de8fc5e4081d5015c162978c31f89b7cdf80af1b3ec2a6858e06d7
 # Extracted lines 510-537 and 571-610; one whitespace-only line normalized.
